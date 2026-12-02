@@ -1,0 +1,133 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(cat) {
+      return cat is string &&
+        cat.size() >= 4 &&
+        cat.size() <= 13 &&
+        cat in ['Food', 'Hostel', 'Books', 'Entertainment', 'Others'];
+    }
+
+    function isValidDateString(d) {
+      return d is string &&
+        d.size() == 10 &&
+        d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidAmount(amt) {
+      return (amt is int || amt is float) &&
+        amt > 0 &&
+        amt <= 10000000;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['userId', 'date', 'category', 'amount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'date', 'category', 'amount', 'createdAt', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        isValidDateString(data.date) &&
+        isValidCategory(data.category) &&
+        isValidAmount(data.amount) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBudget(data) {
+      return data.keys().hasAll(['userId', 'monthlyBudget', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'monthlyBudget', 'createdAt', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        isValidAmount(data.monthlyBudget) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Per-user hostel expense records
+    match /expenses/{expenseId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(expenseId) &&
+        existing().userId == request.auth.uid;
+
+      allow list: if isVerifiedUser() &&
+        existing().userId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(expenseId) &&
+        isValidExpense(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(expenseId) &&
+        existing().userId == request.auth.uid &&
+        isValidExpense(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['date', 'category', 'amount', 'updatedAt']);
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(expenseId) &&
+        existing().userId == request.auth.uid;
+    }
+
+    // Per-user monthly budget preference
+    match /budgets/{userId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid;
+
+      allow list: if isVerifiedUser() &&
+        existing().userId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidBudget(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        existing().userId == request.auth.uid &&
+        isValidBudget(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['monthlyBudget', 'updatedAt']);
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid;
+    }
+  }
+}

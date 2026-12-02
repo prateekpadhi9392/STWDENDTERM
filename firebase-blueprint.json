@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "Expense": {
+      "title": "Expense",
+      "description": "A single student hostel expense entry recorded in Indian Rupees (INR).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student who owns this expense.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "Expense date in ISO YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "category": {
+          "type": "string",
+          "description": "Expense category.",
+          "enum": ["Food", "Hostel", "Books", "Entertainment", "Others"],
+          "minLength": 4,
+          "maxLength": 13
+        },
+        "amount": {
+          "type": "number",
+          "description": "Expense amount in Indian Rupees (₹), strictly greater than 0."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the expense was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the expense was last updated."
+        }
+      },
+      "required": ["userId", "date", "category", "amount", "createdAt", "updatedAt"]
+    },
+    "UserBudget": {
+      "title": "UserBudget",
+      "description": "Personal monthly spending budget preference in Indian Rupees (INR).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student who owns this budget.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "monthlyBudget": {
+          "type": "number",
+          "description": "Monthly budget cap in Indian Rupees (₹), strictly greater than 0."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the budget was first set."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the budget was last updated."
+        }
+      },
+      "required": ["userId", "monthlyBudget", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/expenses/{expenseId}": {
+      "schema": {
+        "$ref": "#/entities/Expense"
+      },
+      "description": "Per-user hostel expense documents owned by the authenticated student."
+    },
+    "/budgets/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserBudget"
+      },
+      "description": "Per-user monthly budget document keyed by the authenticated student's UID."
+    }
+  }
+}
